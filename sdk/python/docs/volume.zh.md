@@ -171,6 +171,11 @@ for entry in vol.list("/"):
     print(entry.path, entry.type, entry.size)
 ```
 
+`vol.files` 的三个只读方法都接受卷内相对路径。`vol.files.list()` 列出根目录，
+返回的 `FileEntry.path` 可以直接传给 `vol.files.read` 或 `vol.files.exists`。
+例如，`Volume.connect("my-data").files.read("reports/output.pdf", format="bytes")`
+读取后端已提交的 PDF 内容。省略 `format` 时返回文本，传入 `"stream"` 时返回字节块迭代器。
+
 ## 示例
 
 ### 1. 创建

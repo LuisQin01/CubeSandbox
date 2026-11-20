@@ -7,6 +7,8 @@ import pytest
 
 from cubesandbox import (
     AuthenticationException,
+    FileEntry,
+    FileType,
     Volume,
     VolumeException,
     VolumeFileType,
@@ -144,3 +146,59 @@ def test_content_requires_a_token():
 def test_write_methods_are_not_supported(call):
     with pytest.raises(NotImplementedError):
         call(_volume())
+
+
+def test_volume_files_list_returns_reusable_relative_paths():
+    volume = _volume()
+    entries = [
+        dict(ENTRY, name="reports", path="/reports", type="directory", mode=0o755),
+        dict(ENTRY, name="summary.txt", path="/summary.txt", uid=42, gid=23),
+        dict(ENTRY, name="latest", path="/latest", type="symlink", target="summary.txt", mode=0o777),
+    ]
+    with patch("requests.Session.get", return_value=_response(json=entries)) as get:
+        directory, summary, link = volume.files.list()
+    assert get.call_args.kwargs["params"] == {"path": "/"}
+    assert directory.type is FileType.DIR and directory.permissions == "drwxr-xr-x"
+    assert summary == FileEntry(
+        name="summary.txt", type=FileType.FILE, path="summary.txt", size=5, mode=0o640,
+        permissions="-rw-r-----", owner="42", group="23",
+        modified_time=datetime.datetime(2026, 1, 2, 3, 4, 5, tzinfo=datetime.timezone.utc).timestamp(),
+        symlink_target=None,
+    )
+    assert link.symlink_target == "summary.txt" and link.permissions == "lrwxrwxrwx"
+    with patch("requests.Session.get", return_value=_response(content=b"abc")) as get:
+        assert volume.files.read(summary.path) == "abc"
+    assert get.call_args.kwargs["params"] == {"path": "/summary.txt"}
+
+
+def test_volume_files_read_bytes_and_stream():
+    volume = _volume()
+    with patch("requests.Session.get", return_value=_response(content=b"\x00abc")) as get:
+        assert volume.files.read("reports/data.bin", format="bytes") == b"\x00abc"
+        chunks = volume.files.read("reports/data.bin", format="stream")
+        assert iter(chunks) is chunks
+        assert b"".join(chunks) == b"\x00abc"
+    assert get.call_args.kwargs["params"] == {"path": "/reports/data.bin"}
+    assert get.call_args.kwargs["headers"] == {"Authorization": "Bearer vol-token"}
+
+
+def test_volume_files_exists_uses_gateway_errors():
+    volume = _volume()
+    with patch("requests.Session.get", return_value=_response(json=ENTRY)):
+        assert volume.files.exists("dir/a.txt")
+    for message in ("path not found", "volume not found"):
+        with patch("requests.Session.get", return_value=_response(404, json={"message": message})):
+            assert not volume.files.exists("missing")
+    with patch("requests.Session.get", return_value=_response(401, json={"message": "expired"})):
+        with pytest.raises(AuthenticationException):
+            volume.files.exists("missing")
+
+
+@pytest.mark.parametrize("path", ["/file", "../file", "dir/../file", "dir/./file", "a\\b", "a\x00b"])
+def test_volume_files_rejects_invalid_paths_before_transport(path):
+    volume = Volume("vol-test", "test")
+    with patch.object(volume, "_content") as content:
+        for operation in (volume.files.read, volume.files.list, volume.files.exists):
+            with pytest.raises(ValueError):
+                operation(path)
+        content.assert_not_called()

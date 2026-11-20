@@ -13,6 +13,7 @@ from typing import Dict, Iterator, Literal, Optional, Union, overload
 import requests
 
 from ._config import Config
+from ._volume_files import VolumeFiles
 from ._exceptions import (
     ApiError,
     AuthenticationError,
@@ -361,6 +362,10 @@ class Volume:
         self._name = name
         self._token = token or ""
         self._config = config or Config()
+
+    @property
+    def files(self) -> VolumeFiles:
+        return VolumeFiles(self)
 
     @property
     def volume_id(self) -> str:
