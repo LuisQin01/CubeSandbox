@@ -178,6 +178,19 @@ for entry in vol.list("/"):
     print(entry.path, entry.type, entry.size)
 ```
 
+The read-only `vol.files` interface takes paths relative to the volume root.
+`list()` lists the root and returns `FileEntry` objects with reusable relative paths.
+`read` defaults to text and also accepts `format="bytes"` or `format="stream"`.
+Reads see data committed to the backend. `vol.files.exists(path)` returns
+`False` for a missing path but raises `VolumeNotFoundError` for a missing
+volume. The older `vol.exists(path)` returns `False` for either case.
+
+```python
+vol = Volume.connect("my-data")
+if vol.files.exists("reports/output.pdf"):
+    pdf = vol.files.read("reports/output.pdf", format="bytes")
+```
+
 ## Examples
 
 ### 1. Create

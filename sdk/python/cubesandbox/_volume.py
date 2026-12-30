@@ -21,6 +21,7 @@ from ._exceptions import (
     VolumeNotFoundError,
     VolumePathNotFoundException,
 )
+from ._volume_files import VolumeFiles
 
 # Mirrors CubeAPI's `MAX_VOLUME_NAME_LEN` and the `^[a-zA-Z0-9_-]+$` rule
 # enforced in `CubeAPI/src/models/mod.rs` / `handlers/volumes.rs`. Validating
@@ -361,6 +362,10 @@ class Volume:
         self._name = name
         self._token = token or ""
         self._config = config or Config()
+
+    @property
+    def files(self) -> VolumeFiles:
+        return VolumeFiles(self)
 
     @property
     def volume_id(self) -> str:

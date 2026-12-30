@@ -9,6 +9,7 @@ from ._commands import CommandResult
 from ._pty import Pty, PtyHandle, PtyOutput, PtySize
 from ._template import Template, TemplateInfo, TemplateBuild
 from ._volume import Volume, VolumeEntryStat, VolumeFileType, VolumeInfo, VolumeMount
+from ._volume_files import FileEntry, FileType
 from ._policy import Rule, Match, Action, Inject
 
 __all__ = [
@@ -43,6 +44,8 @@ __all__ = [
     "TemplateInfo",
     "TemplateBuild",
     "Volume",
+    "FileEntry",
+    "FileType",
     "VolumeInfo",
     "VolumeEntryStat",
     "VolumeFileType",
